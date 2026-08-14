@@ -24,6 +24,7 @@ epaper-breakout-backups/
 dependencies.lock
 ED*.h
 ES*.h
+!examples/hello_leaf/main/ed043wc3_board.h
 examples/private_*/
 *.code-workspace
 
