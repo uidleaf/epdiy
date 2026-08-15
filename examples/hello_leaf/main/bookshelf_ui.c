@@ -8,10 +8,10 @@
 #include "bookshelf_ui.h"
 #include "bookshelf_glyphs.h"
 
-#define BS_W 480
-#define BS_H 800
-#define BS_SRC_OFFSET 324   /* (1448 - 800) / 2 */
-#define BS_GATE_OFFSET 296  /* (1072 - 480) / 2 */
+#define BS_W 768
+#define BS_H 1024
+#define BS_SRC_OFFSET 212   /* (1448 - 1024) / 2 */
+#define BS_GATE_OFFSET 152  /* (1072 - 768) / 2 */
 #define BS_SRC_PIXELS 1448
 #define BS_BYTES_PER_LINE (BS_SRC_PIXELS / 4)
 #define BS_GATE_LINES 1072
@@ -202,7 +202,7 @@ void bookshelf_draw_shelf(void) {
 
     /* rows */
     int y = 64;
-    const int rh = 110;
+    const int rh = 120;
     for (int i = 0; i < bs_vis_count; i++) {
         const bs_book_t *b = &bs_books[bs_visible[i]];
         int focused = (i == bs_focus);
@@ -218,20 +218,20 @@ void bookshelf_draw_shelf(void) {
 
         bs_draw_text(78, y + 14, b->title, 32, ink);
         bs_draw_text(78, y + 54, b->author, 24, ink);
-        bs_progress(78, y + 88, 240, b->pct, ink);
-        bs_pct_text(78 + 240 + 12, y + 82, b->pct, ink);
+        bs_progress(78, y + 88, 500, b->pct, ink);
+        bs_pct_text(78 + 500 + 12, y + 82, b->pct, ink);
         y += rh;
     }
 
     /* footer legend */
-    bs_hline(12, 736, BS_W - 24, BS_BLACK);
-    bs_draw_text(20, 744, "短按上下移动焦点", 24, BS_BLACK);
-    bs_draw_text(20, 770, "长按上呼出菜单 长按下打开", 24, BS_BLACK);
+    bs_hline(12, 940, BS_W - 24, BS_BLACK);
+    bs_draw_text(20, 950, "短按上下移动焦点", 24, BS_BLACK);
+    bs_draw_text(20, 976, "长按上呼出菜单 长按下打开", 24, BS_BLACK);
 }
 
 void bookshelf_draw_menu(void) {
     bs_clear_white(); // erase stale focused item backgrounds
-    const int px = 60, py = 260, pw = 360;
+    const int px = 120, py = 340, pw = 528;
     int ph = 56 + (int)BS_MENU_COUNT * 56;
     bs_rect(px, py, pw, ph, BS_BLACK);
     bs_draw_text(px + 16, py + 10, "菜单", 32, BS_BLACK);
@@ -246,7 +246,7 @@ void bookshelf_draw_menu(void) {
         if (i < (int)BS_MENU_COUNT - 1) bs_hline(px + 10, iy + 54, pw - 20, BS_BLACK);
         iy += 56;
     }
-    bs_draw_text(20, 640, "短按选择 长按关闭 长按确认", 24, BS_BLACK);
+    bs_draw_text(20, 700, "短按选择 长按关闭 长按确认", 24, BS_BLACK);
 }
 
 void bookshelf_draw_reader(void) {
@@ -261,15 +261,15 @@ void bookshelf_draw_reader(void) {
 
     bs_draw_text(110, 66, b->title, 32, BS_BLACK);
     bs_draw_text(110, 106, b->author, 24, BS_BLACK);
-    bs_progress(30, 168, 300, b->pct, BS_BLACK);
-    bs_pct_text(342, 162, b->pct, BS_BLACK);
+    bs_progress(30, 168, 520, b->pct, BS_BLACK);
+    bs_pct_text(562, 162, b->pct, BS_BLACK);
 
-    bs_hline(30, 210, 420, BS_BLACK);
+    bs_hline(30, 210, BS_W - 60, BS_BLACK);
     bs_draw_text(30, 230, "这里是阅读页占位正文", 24, BS_BLACK);
     bs_draw_text(30, 260, "原型演示两键交互", 24, BS_BLACK);
 
-    bs_hline(30, 700, 420, BS_BLACK);
-    bs_draw_text(30, 714, "长按上返回书架", 24, BS_BLACK);
+    bs_hline(30, 940, BS_W - 60, BS_BLACK);
+    bs_draw_text(30, 954, "长按上返回书架", 24, BS_BLACK);
 }
 
 /* ============================================================

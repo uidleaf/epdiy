@@ -44,9 +44,13 @@ static inline void IRAM_ATTR delay_ns(void) {
 // ============================================================
 // Framebuffer
 // ============================================================
-// ED060KC1 scan geometry:
+// ED060KC1/XC3 scan geometry:
 // 1448 source pixels are clocked by XCL, 1072 gate lines by CKV.
-// Existing UI/page assets are still 480x800 and are centered on this panel.
+// The panel's ACTIVE area is 1024 x 768 (XC3-class), so the portrait UI
+// (768 gate lines wide x 1024 source pixels tall) fills the whole visible
+// area when the panel is held vertically.
+//   source active window: 212 .. 1235 (offset 212 = (1448-1024)/2)
+//   gate   active window: 152 .. 919  (offset 152 = (1072-768)/2)
 #define SOURCE_PIXELS 1448
 #define TOTAL_SOURCE_PIXELS 1448
 #define START_DUMMY_PIXELS 0
@@ -101,12 +105,12 @@ static inline void IRAM_ATTR delay_ns(void) {
 // block comment for the full picture.
 #define ED060KC1_TEST_MODE 0
 
-// Legacy logical layout (Portrait mode). These dimensions match the generated
-// novel/image assets. The driver maps this canvas to the center of ED060KC1.
-#define LOGICAL_W 480
-#define LOGICAL_H 800
-#define CONTENT_SOURCE_OFFSET ((SOURCE_PIXELS - LOGICAL_H) / 2)
-#define CONTENT_GATE_OFFSET ((GATE_LINES - LOGICAL_W) / 2)
+// Portrait logical layout: full active area when held vertically
+// (768 gate lines wide x 1024 source pixels tall), mapped 1:1 to the panel.
+#define LOGICAL_W 768
+#define LOGICAL_H 1024
+#define CONTENT_SOURCE_OFFSET ((SOURCE_PIXELS - LOGICAL_H) / 2)  // 212
+#define CONTENT_GATE_OFFSET ((GATE_LINES - LOGICAL_W) / 2)       // 152
 
 uint8_t *fb;  // 2-bit per pixel: only BLACK(1) and WHITE(2) used
 uint8_t *prev_fb; // Tracks previous state to prevent overdriving pixels
@@ -148,7 +152,7 @@ static bool s_fast_waveform = false; // Skip hold frames when set — for ~0.2s 
 // and 2 frames give ~490us of content drive — back near the old contrast level.
 #define FULL_CONTENT_DWELL_US 100
 
-// Margin rows (the 592 all-white rows around the centered 480x800 UI) only
+// Margin rows (the all-white rows outside the 600x800 portrait UI) only
 // need to HOLD white during the FULL-refresh content phase, because the white
 // flash (100us) just parked them — so give them a short dwell there and spend
 // the time on real image rows. The FAST page-turn path has NO white flash:
@@ -249,7 +253,7 @@ static void power_off(void);
 static inline void set_pixel(int logical_x, int logical_y, uint8_t color) {
     if (logical_x < 0 || logical_x >= LOGICAL_W || logical_y < 0 || logical_y >= LOGICAL_H) return;
 
-    // Portrait UI (480x800) mapped to the physical source/gate scan order
+    // Portrait UI (600x800) mapped to the physical source/gate scan order
     // and centered on the ED060KC1 active area.
     int source = CONTENT_SOURCE_OFFSET + logical_y;
     int gate = CONTENT_GATE_OFFSET + (LOGICAL_W - 1) - logical_x;
@@ -459,20 +463,22 @@ static void draw_home_icon(int icon, int x, int row, bool selected) {
     }
 }
 
+// ED060KC1/XC3 portrait homepage (768x1024, full active area):
+//   status bar (leaf + signal/wifi/battery), 3x3 icon grid, leaf logo footer.
 static void draw_homepage(int selected) {
     clear_fb(2); // Clear to white background
 
     // 1. Status Bar (Top Header)
-    draw_hline(10, 28, 460, 1);
+    draw_hline(10, 28, LOGICAL_W - 20, 1);
 
-    int sig_x = 380;
+    int sig_x = 668;
     int sig_y = 10;
     draw_fill_rect_2bit(sig_x,      sig_y + 9,  3, 4,  1);
     draw_fill_rect_2bit(sig_x + 5,  sig_y + 6,  3, 7,  1);
     draw_fill_rect_2bit(sig_x + 10, sig_y + 3,  3, 10, 1);
     draw_fill_rect_2bit(sig_x + 15, sig_y,      3, 13, 1);
 
-    int wifi_x = 405;
+    int wifi_x = 693;
     int wifi_y = 10;
     set_pixel(wifi_x + 6, wifi_y + 11, 1);
     set_pixel(wifi_x + 7, wifi_y + 11, 1);
@@ -488,7 +494,7 @@ static void draw_homepage(int selected) {
     set_pixel(wifi_x + 11, wifi_y + 3, 1);
     set_pixel(wifi_x + 12, wifi_y + 4, 1);
 
-    int bat_x = 430;
+    int bat_x = 718;
     int bat_y = 10;
     draw_rect_2bit(bat_x, bat_y, 22, 12, 1);
     draw_fill_rect_2bit(bat_x + 22, bat_y + 3, 2, 6, 1); // Battery tip
@@ -501,11 +507,11 @@ static void draw_homepage(int selected) {
     draw_fill_rect_2bit(lf_x + 7, lf_y + 4, 3, 4, 1);
     draw_fill_rect_2bit(lf_x + 10, lf_y + 6, 4, 2, 1); // stem
 
-    // 2. Icons (3x3 grid)
-    int row1_y = 80;
-    int row2_y = 230;
-    int row3_y = 380;
-    int col_x[3] = { 44, 204, 364 };
+    // 2. Icons (3x3 grid, spans the full 768px width)
+    int row1_y = 120;
+    int row2_y = 410;
+    int row3_y = 700;
+    int col_x[3] = { 67, 348, 629 };
     for (int i = 0; i < 9; i++) {
         int ry = (i < 3) ? row1_y : (i < 6) ? row2_y : row3_y;
         draw_home_icon(i, col_x[i % 3], ry, (i == selected));
@@ -513,17 +519,17 @@ static void draw_homepage(int selected) {
 
     // 3. Center leaf logo at the bottom
     int x_logo = (LOGICAL_W - LOGO_WIDTH) / 2;
-    int y_logo = 550;
+    int y_logo = 930;
     draw_bitmap_2bit(x_logo, y_logo, LOGO_WIDTH, LOGO_HEIGHT, logo_leaf_bits, 1);
 }
 
 // Partial refresh: redraw only the two icons whose selection state changed.
 static void draw_homepage_selection(int old_sel, int new_sel) {
     if (old_sel == new_sel) return;
-    int col_x[3] = { 44, 204, 364 };
-    int row1_y = 80;
-    int row2_y = 230;
-    int row3_y = 380;
+    int col_x[3] = { 67, 348, 629 };
+    int row1_y = 120;
+    int row2_y = 410;
+    int row3_y = 700;
     int ry_old = (old_sel < 3) ? row1_y : (old_sel < 6) ? row2_y : row3_y;
     draw_home_icon(old_sel, col_x[old_sel % 3], ry_old, false);
     int ry_new = (new_sel < 3) ? row1_y : (new_sel < 6) ? row2_y : row3_y;
@@ -1165,8 +1171,8 @@ static void __attribute__((unused)) draw_drive_code_map(void) {
 static void draw_eink_qrcode(esp_qrcode_handle_t qrcode) {
     int size = esp_qrcode_get_size(qrcode);
     int scale = 8;
-    int x_offset = (480 - size * scale) / 2;
-    int y_offset = 180;
+    int x_offset = (LOGICAL_W - size * scale) / 2;
+    int y_offset = 300;
     draw_fill_rect_2bit(x_offset - 20, y_offset - 20, size*scale + 40, size*scale + 40, 2);
     for (int y = 0; y < size; y++) {
         for (int x = 0; x < size; x++) {
@@ -1538,19 +1544,58 @@ static int settings_font_style = 0;
 static int settings_font_color = 0;
 static int current_page = 0;
 
+static uint8_t *novel_page_buf = NULL; // NOVEL_RLE_W x NOVEL_RLE_H / 8
+
+// 1bpp RLE decoder for the generated novel pages (format in gen_novel_pages.py).
+static int rle_decode_1bpp(const uint8_t *data, int len, uint8_t *out) {
+    if (!data || !out || len < 6) return -1;
+    if (data[0] != 'L' || data[1] != 'R') return -1;
+    int w = data[2] | (data[3] << 8);
+    int h = data[4] | (data[5] << 8);
+    int out_bytes = (w * h + 7) / 8;
+    if (w != NOVEL_RLE_W || h != NOVEL_RLE_H) return -1;
+    memset(out, 0, out_bytes); // white
+    int total = w * h, px = 0, pos = 6;
+    while (px < total && pos < len) {
+        uint8_t b = data[pos++];
+        if (b & 0x80) continue; // stray continuation
+        int run = (b & 0x3F) + 1;
+        while (pos < len && (data[pos] & 0x80)) {
+            run += data[pos] & 0x7F;
+            pos++;
+        }
+        if (b & 0x40) { // black run
+            for (int i = 0; i < run && px < total; i++, px++)
+                out[px >> 3] |= (uint8_t)(0x80 >> (px & 7));
+        } else { // white run
+            px += (run < total - px) ? run : total - px;
+        }
+    }
+    return out_bytes;
+}
+
 static void draw_reading_page(int page) {
     if (page < 0) page = 0;
-    if (page >= 2) page = 1; // Only 2 pages available now
-    
-    int combo_index = (settings_font_style * 3 + settings_font_size) * 2 + page;
-    const uint8_t* bitmap = novel_pages[combo_index];
-    
+    if (page >= NOVEL_PAGES_PER_COMBO) page = NOVEL_PAGES_PER_COMBO - 1;
+
+    const uint8_t *data = novel_rle_pages[settings_font_style][settings_font_size][page];
+    int len = novel_rle_sizes[settings_font_style][settings_font_size][page];
+
+    if (!novel_page_buf) {
+        novel_page_buf = heap_caps_malloc(NOVEL_RLE_W * NOVEL_RLE_H / 8, MALLOC_CAP_8BIT);
+    }
+    if (!novel_page_buf) {
+        clear_fb(2);
+        return;
+    }
+    rle_decode_1bpp(data, len, novel_page_buf);
+
     if (settings_font_color == 0) { // Black on White
         clear_fb(2); // White background
-        draw_bitmap_2bit(0, 0, LOGICAL_W, LOGICAL_H, bitmap, 1);
+        draw_bitmap_2bit(0, 0, NOVEL_RLE_W, NOVEL_RLE_H, novel_page_buf, 1);
     } else { // White on Black
         clear_fb(1); // Black background
-        draw_bitmap_2bit(0, 0, LOGICAL_W, LOGICAL_H, bitmap, 2);
+        draw_bitmap_2bit(0, 0, NOVEL_RLE_W, NOVEL_RLE_H, novel_page_buf, 2);
     }
 }
 
@@ -1678,11 +1723,11 @@ static void run_white_calibration(void) {
     
     int frames[5] = {15, 30, 45, 60, 80};
     int sqs[5][2] = {
-        {50, 100},   // Top Left (1 dot)
-        {280, 100},  // Top Right (2 dots)
-        {50, 350},   // Mid Left (3 dots)
-        {280, 350},  // Mid Right (4 dots)
-        {165, 600}   // Bottom (5 dots)
+        {110, 150},  // Top Left (1 dot)
+        {380, 150},  // Top Right (2 dots)
+        {110, 430},  // Mid Left (3 dots)
+        {380, 430},  // Mid Right (4 dots)
+        {270, 760}   // Bottom (5 dots)
     };
     
     for (int i = 0; i < 5; i++) {
@@ -1875,11 +1920,12 @@ void app_main(void) {
     int selected_idx = 0; // 0 for "测试" (Icon 1), 1 for "方块" (Icon 2)
     bool bookshelf_started = false; // shelf session lives across shelf/menu/reader
     
-    // Boot splash: the leaf logo. Selection moves draw icons on top of it
+    // Boot splash: the leaf logo, centered on the portrait 768x1024 panel.
+    // Selection moves draw icons on top of it
     // until a state is entered/left (which draws the full homepage).
     ESP_LOGI(TAG, "Drawing 'leaf' splash...");
     clear_fb(2); // white background
-    int splash_scale = 3;
+    int splash_scale = 4;
     int splash_x = (LOGICAL_W - LOGO_WIDTH * splash_scale) / 2;
     int splash_y = (LOGICAL_H - LOGO_HEIGHT * splash_scale) / 2;
     draw_bitmap_2bit_scaled(splash_x, splash_y, LOGO_WIDTH, LOGO_HEIGHT, logo_leaf_bits, 1, splash_scale);
@@ -1986,7 +2032,7 @@ void app_main(void) {
             clear_fb(2);
             
             // Draw the generated full-screen image array
-            draw_bitmap_2bit(0, 0, 480, 800, my_image_data, 1);
+            draw_bitmap_2bit(0, 0, LOGICAL_W, LOGICAL_H, my_image_data, 1);
             
             ui_full_refresh(2);
             
@@ -2027,11 +2073,11 @@ void app_main(void) {
                     strcpy(last_status, current_status);
                     
                     clear_fb(2);
-                    draw_bitmap_2bit(208, 50, 32, 32, glyph_pei_32x32, 1);
-                    draw_bitmap_2bit(240, 50, 32, 32, glyph_wang_32x32, 1);
+                    draw_bitmap_2bit(352, 50, 32, 32, glyph_pei_32x32, 1);
+                    draw_bitmap_2bit(384, 50, 32, 32, glyph_wang_32x32, 1);
                     
                     // Custom mapping for "未已配网0-9.:IP "
-                    int start_x = 240 - (strlen(current_status) * 16);
+                    int start_x = 384 - (strlen(current_status) * 16);
                     int cursor_x = start_x > 20 ? start_x : 20;
                     
                     int cursor_y = 100;
@@ -2053,7 +2099,7 @@ void app_main(void) {
                         else if (current_status[i] == ' ') glyph = glyph_space_32x32;
                         
                         if (glyph) {
-                            if (cursor_x + 32 > 460) {
+                            if (cursor_x + 32 > 748) {
                                 cursor_x = 20;
                                 cursor_y += 40; // Wrap to next line
                             }
@@ -2157,7 +2203,7 @@ void app_main(void) {
                 } else {
                     if (btn39_len >= 50 && btn39_len < 800) {
                         // Short press 39: Next page
-                        if (current_page < 1) { // Max page is 1 now
+                        if (current_page < NOVEL_PAGES_PER_COMBO - 1) {
                             current_page++;
                             // Snappy fast refresh with anti-ghosting flash (approx 190ms total)
                             fast_page_turn(current_page);

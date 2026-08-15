@@ -9,8 +9,8 @@ def convert_image(input_path, output_path="my_image.h", array_name="my_image_dat
         print(f"Error opening image: {e}")
         return
 
-    # 1. Resize and crop to 480x800 (ED043WC3 Portrait)
-    target_w, target_h = 480, 800
+    # 1. Resize and crop to 768x1024 (ED060KC1/XC3 Portrait)
+    target_w, target_h = 768, 1024
     
     # Calculate aspect ratios
     img_ratio = img.width / img.height
